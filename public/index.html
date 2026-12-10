@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyPI Pulse</title>
+<meta name="description" content="Live download statistics for every Python package on PyPI: rank, countries, versions and trends.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5fd6'/%3E%3Cpath d='M5 17h5l3-7 5 13 3-6h6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/" data-link>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M5 17h5l3-7 5 13 3-6h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>PyPI&nbsp;Pulse</span>
+    </a>
+    <form class="search" id="search-top" role="search" autocomplete="off">
+      <label class="sr-only" for="q-top">Search packages</label>
+      <input id="q-top" type="search" placeholder="Search a package, e.g. requests" spellcheck="false">
+      <ul class="suggest" id="suggest-top" role="listbox" hidden></ul>
+    </form>
+    <div class="status" id="status" title="Data freshness">
+      <span class="dot"></span><span id="status-text">Connecting…</span>
+    </div>
+  </div>
+</header>
+
+<main id="app" class="wrap"></main>
+
+<footer class="wrap footer">
+  <p>Download counts come from PyPI's public download log, read through ClickHouse's public PyPI dataset. Package details come from the PyPI JSON API. Numbers are fetched fresh on every load and refresh automatically; daily totals are complete through the previous day (UTC).</p>
+</footer>
+
+<template id="tpl-home">
+  <section class="home-hero">
+    <p class="eyebrow">Python Package Index · download analytics</p>
+    <h1>How many times was your package installed?</h1>
+    <p class="lede">Downloads, rank, countries and versions for any of the ~900,000 packages on PyPI, pulled fresh from the source each time you look.</p>
+    <form class="search big" id="search-home" role="search" autocomplete="off">
+      <label class="sr-only" for="q-home">Search packages</label>
+      <input id="q-home" type="search" placeholder="Type a package name…" spellcheck="false">
+      <button type="submit">Show stats</button>
+      <ul class="suggest" id="suggest-home" role="listbox" hidden></ul>
+    </form>
+    <p class="try">Try <a href="/package/requests" data-link>requests</a> · <a href="/package/fastapi" data-link>fastapi</a> · <a href="/package/pandas" data-link>pandas</a> · <a href="/package/torch" data-link>torch</a></p>
+  </section>
+  <section class="card">
+    <div class="card-head">
+      <h2>Most downloaded, last 30 days</h2>
+      <span class="muted" id="top-range"></span>
+    </div>
+    <ol class="toplist" id="toplist"><li class="skeleton-row"></li><li class="skeleton-row"></li><li class="skeleton-row"></li></ol>
+  </section>
+</template>
+
+<template id="tpl-package">
+  <section class="pkg-head">
+    <div class="pkg-id">
+      <p class="eyebrow">PyPI package</p>
+      <h1><span id="p-name"></span> <span class="chip" id="p-version"></span> <span class="chip ghost" id="p-status" hidden></span></h1>
+      <p class="summary" id="p-summary"></p>
+      <div class="install">
+        <code id="p-install"></code>
+        <button type="button" class="btn-ghost" id="copy-install">Copy</button>
+      </div>
+      <nav class="links" id="p-links"></nav>
+    </div>
+    <aside class="rank-card" aria-live="polite">
+      <p class="rank-label">PyPI rank <span id="rank-period"></span></p>
+      <p class="rank-num" id="rank-num">#—</p>
+      <p class="rank-of" id="rank-of">Calculating across all packages…</p>
+      <div class="rank-meter"><span id="rank-bar"></span></div>
+      <p class="rank-pct" id="rank-pct"></p>
+    </aside>
+  </section>
+
+  <section class="toolbar">
+    <div class="field">
+      <label for="period">Time range</label>
+      <select id="period">
+        <option value="day">Last 24 hours</option>
+        <option value="week">Last week</option>
+        <option value="month" selected>Last month</option>
+        <option value="year">Last year</option>
+        <option value="all">Since creation</option>
+      </select>
+    </div>
+    <p class="refresh" id="refresh"><span class="dot"></span><span id="refresh-text">Loading…</span></p>
+  </section>
+
+  <section class="tiles" id="tiles">
+    <div class="tile primary"><p class="t-label" id="t-period-label">Downloads</p><p class="t-value num" id="t-period">—</p><p class="t-delta" id="t-delta"></p></div>
+    <div class="tile"><p class="t-label">All-time downloads</p><p class="t-value num" id="t-all">—</p><p class="t-sub" id="t-created"></p></div>
+    <div class="tile"><p class="t-label">Latest day</p><p class="t-value num" id="t-day">—</p><p class="t-sub" id="t-day-date"></p></div>
+    <div class="tile"><p class="t-label">Last 7 days</p><p class="t-value num" id="t-week">—</p><p class="t-sub">rolling</p></div>
+    <div class="tile"><p class="t-label">Last 30 days</p><p class="t-value num" id="t-month">—</p><p class="t-sub">rolling</p></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 id="chart-title">Downloads</h2>
+      <span class="muted" id="chart-range"></span>
+    </div>
+    <div class="chart-box"><canvas id="chart" aria-label="Downloads over time" role="img"></canvas></div>
+    <p class="chart-foot muted" id="chart-foot"></p>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>Downloads by country</h2><span class="muted" id="country-range"></span></div>
+      <div class="map-wrap"><svg id="map" viewBox="0 0 960 470" role="img" aria-label="World map of downloads"></svg><div class="map-tip" id="map-tip" hidden></div></div>
+      <div class="legend" id="map-legend"></div>
+      <ol class="bars" id="countries"></ol>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Top versions</h2><span class="muted" id="version-range"></span></div>
+      <div class="table-scroll">
+        <table class="vtable">
+          <thead><tr><th scope="col">Version</th><th scope="col" class="r">Downloads</th><th scope="col" class="r">Share</th></tr></thead>
+          <tbody id="versions"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="about">
+    <div class="card about-main">
+      <h2>What it does</h2>
+      <p class="about-summary" id="a-summary"></p>
+      <div class="about-overview" id="a-overview"></div>
+      <h3 class="small-h" id="a-features-h" hidden>Key features</h3>
+      <ul class="features" id="a-features"></ul>
+      <div class="kw" id="a-keywords"></div>
+    </div>
+    <div class="card">
+      <h2>Package facts</h2>
+      <dl class="facts" id="a-facts"></dl>
+    </div>
+  </section>
+
+  <section class="card value" aria-labelledby="v-title">
+    <div class="value-head">
+      <div>
+        <h2 id="v-title">Who it's for &amp; what it saves</h2>
+        <p class="v-headline" id="v-headline">Working out who this package helps…</p>
+      </div>
+      <div class="field rate">
+        <label for="rate">Hourly cost of a developer</label>
+        <div class="rate-input"><span aria-hidden="true">$</span><input id="rate" type="number" min="1" max="1000" step="5" value="60" inputmode="numeric"><span aria-hidden="true">/ hour</span></div>
+      </div>
+    </div>
+
+    <div class="project" id="v-project">
+      <div class="project-main">
+        <p class="t-label">Typical first project</p>
+        <p class="project-scn" id="v-scenario">…</p>
+      </div>
+      <div class="project-num"><p class="t-label">Time saved</p><p class="big num" id="v-hours">—</p></div>
+      <div class="project-num"><p class="t-label">Worth about</p><p class="big num" id="v-cost">—</p></div>
+    </div>
+
+    <div class="audiences" id="v-audiences">
+      <div class="aud skeleton-card"></div><div class="aud skeleton-card"></div><div class="aud skeleton-card"></div>
+    </div>
+
+    <h3 class="small-h" id="a-uses-h" hidden>What people use it for</h3>
+    <ul class="usecases" id="a-uses"></ul>
+    <div class="v-note" id="v-source"></div>
+  </section>
+
+</template>
+
+<template id="tpl-notfound">
+  <section class="empty">
+    <h1>We couldn't find “<span id="nf-name"></span>”</h1>
+    <p>Check the spelling, or search for the package above. Names are matched the way PyPI normalises them, so <code>Scikit_Learn</code> and <code>scikit-learn</code> are the same.</p>
+    <a class="btn" href="/" data-link>Back to top packages</a>
+  </section>
+</template>
+
+<script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/d3.min.js"></script>
+<script src="/vendor/topojson-client.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
