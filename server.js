@@ -208,18 +208,21 @@ async function handle(req, res) {
     if (parts[0] === 'badge' && parts[1]) return send(200, await badge(parts[1].replace(/\.svg$/, '')), 'image/svg+xml', { 'cache-control': 'max-age=600' });
 
     // static files; everything else falls back to the single-page app
-    const file = path.join(PUBLIC, path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, ''));
+    const file = path.join(__dirname, 'public', path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, ''));
     if (file.startsWith(PUBLIC) && fs.existsSync(file) && fs.statSync(file).isFile()) {
       return send(200, fs.readFileSync(file), TYPES[path.extname(file)] || 'application/octet-stream', { 'cache-control': 'max-age=300' });
     }
-    return send(200, fs.readFileSync(path.join(PUBLIC, 'index.html')), TYPES['.html']);
+    return send(200, fs.readFileSync(path.join(__dirname, 'public', 'index.html')), TYPES['.html']);
   } catch (e) {
     console.error(e);
     return send(502, { error: e.message });
   }
 }
 
-module.exports = { handle };
+// Export the handler itself: Vercel may run server.js directly as the site's function
+// (it auto-detects a root server.js), or through api/handler.js. Both need a (req, res) function.
+module.exports = handle;
+module.exports.handle = handle;
 
 if (require.main === module) http.createServer(handle).listen(PORT, () => {
   console.log(`PyPI Pulse running at http://localhost:${PORT}`);
