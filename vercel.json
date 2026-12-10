@@ -1,13 +1,14 @@
 {
-  "outputDirectory": "public",
-  "functions": {
-    "api/handler.js": { "maxDuration": 30 }
-  },
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/handler?__p=/api/:path*" },
-    { "source": "/badge/:name", "destination": "/api/handler?__p=/badge/:name" },
-    { "source": "/package/:name", "destination": "/index.html" },
-    { "source": "/project/:name", "destination": "/index.html" },
-    { "source": "/packages/:name", "destination": "/index.html" }
+  "version": 2,
+  "builds": [
+    { "src": "api/handler.js", "use": "@vercel/node" },
+    { "src": "public/**", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/handler.js?__p=/api/$1" },
+    { "src": "/badge/(.*)", "dest": "/api/handler.js?__p=/badge/$1" },
+    { "src": "/(?:package|project|packages)/[^/]+/?", "dest": "/public/index.html" },
+    { "src": "/", "dest": "/public/index.html" },
+    { "src": "/(.*)", "dest": "/public/$1" }
   ]
 }

@@ -2,8 +2,11 @@
   "name": "pypi-pulse",
   "version": "1.0.0",
   "description": "Live PyPI download statistics: rank, countries, versions, who benefits.",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
   "license": "MIT"
 }
